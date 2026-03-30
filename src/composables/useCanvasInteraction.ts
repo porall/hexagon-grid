@@ -36,7 +36,8 @@ export function useCanvasInteraction(canvasRef: { value: HTMLCanvasElement | nul
         visibleCount.value = renderer.value.render(
           store.hexagons,
           store.selectedIds,
-          store.viewport
+          store.viewport,
+          store.config.hexRadius
         );
         fps.value = renderer.value.getFPS();
         memoryUsage.value = renderer.value.getMemoryUsage();
@@ -122,16 +123,49 @@ export function useCanvasInteraction(canvasRef: { value: HTMLCanvasElement | nul
     if (isSelecting.value) {
       const { startX, startY, endX, endY } = selectionBox.value;
       
-      // 转换屏幕坐标到世界坐标
-      const worldStartX = (startX - store.viewport.width / 2) / store.viewport.scale - store.viewport.x;
-      const worldStartY = (startY - store.viewport.height / 2) / store.viewport.scale - store.viewport.y;
-      const worldEndX = (endX - store.viewport.width / 2) / store.viewport.scale - store.viewport.x;
-      const worldEndY = (endY - store.viewport.height / 2) / store.viewport.scale - store.viewport.y;
+      // 屏幕坐标到世界坐标的转换
+      // 渲染器变换: translate(center) -> scale -> translate(viewport)
+      // 逆变换: worldX = (screenX - centerX) / scale - viewportX
+      const scale = store.viewport.scale;
+      const centerX = store.viewport.width / 2;
+      const centerY = store.viewport.height / 2;
+      
+      const worldStartX = (startX - centerX) / scale - store.viewport.x;
+      const worldStartY = (startY - centerY) / scale - store.viewport.y;
+      const worldEndX = (endX - centerX) / scale - store.viewport.x;
+      const worldEndY = (endY - centerY) / scale - store.viewport.y;
 
+      // 直接遍历检查六边形是否在选择框内
+      // 不再依赖空间索引，直接精确计算
+      const minX = Math.min(worldStartX, worldEndX);
+      const maxX = Math.max(worldStartX, worldEndX);
+      const minY = Math.min(worldStartY, worldEndY);
+      const maxY = Math.max(worldStartY, worldEndY);
+      
+      // 检查每个六边形的中心点是否在矩形内
+      const isInRect = (hexX: number, hexY: number, hexRadius: number): boolean => {
+        // 使用六边形的外接圆范围检测
+        const inX = hexX + hexRadius >= minX && hexX - hexRadius <= maxX;
+        const inY = hexY + hexRadius >= minY && hexY - hexRadius <= maxY;
+        return inX && inY;
+      };
+      
+      const hexRadius = store.config.hexRadius;
+      
       if (store.selectionMode === 'select' || e.shiftKey) {
-        store.selectInRect(worldStartX, worldStartY, worldEndX, worldEndY);
+        // 选择模式: 添加选择框内的六边形
+        store.hexagons.forEach((hex, id) => {
+          if (isInRect(hex.x, hex.y, hexRadius)) {
+            store.select(id);
+          }
+        });
       } else if (store.selectionMode === 'deselect') {
-        store.deselectInRect(worldStartX, worldStartY, worldEndX, worldEndY);
+        // 取消选择模式: 移除选择框内的六边形
+        store.hexagons.forEach((hex, id) => {
+          if (isInRect(hex.x, hex.y, hexRadius)) {
+            store.deselect(id);
+          }
+        });
       }
 
       isSelecting.value = false;

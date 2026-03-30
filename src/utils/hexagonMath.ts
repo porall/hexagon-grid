@@ -78,53 +78,32 @@ export function generateHexagonGrid(
   config: GridConfig
 ): Map<string, { q: number; r: number; x: number; y: number }> {
   const hexagons = new Map<string, { q: number; r: number; x: number; y: number }>();
-  const { hexRadius, orientation, gap } = config;
+  const { hexRadius, gap } = config;
 
-  // 半径增量（包含间距）
+  // 包含间距的有效半径
   const effectiveRadius = hexRadius + gap;
 
-  // 计算需要多少圈才能达到指定数量
-  let ring = 0;
-  let total = 0;
-  while (total < count) {
-    ring++;
-    const ringHexagons = 6 * ring;
-    if (total + ringHexagons > count) break;
-    total += ringHexagons;
-  }
+  // 六边形中心到中心的距离
+  const hexWidth = effectiveRadius * Math.sqrt(3);
+  const hexHeight = effectiveRadius * 2;
 
-  // 生成六边形
+  // 计算网格范围（确保能覆盖 count 个六边形）
+  const radiusInHexes = Math.ceil(Math.sqrt(count / (Math.PI * 0.75)));
+
   let id = 0;
-  const maxId = count;
 
-  // 中心六边形
-  if (id < maxId) {
-    const { x, y } = axialToPixel(0, 0, effectiveRadius);
-    hexagons.set(`hex_${id}`, { q: 0, r: 0, x, y });
-    id++;
-  }
+  // 生成所有可能的六边形
+  for (let q = -radiusInHexes; q <= radiusInHexes && id < count; q++) {
+    for (let r = -radiusInHexes; r <= radiusInHexes && id < count; r++) {
+      // 跳过超出范围的部分
+      if (Math.abs(q + r) > radiusInHexes) continue;
 
-  // 外圈
-  for (let r = 1; r <= ring && id < maxId; r++) {
-    // 六个方向
-    const directions = [
-      { dq: 1, dr: -1 },  // 右
-      { dq: 0, dr: -1 },  // 上右
-      { dq: -1, dr: 0 },  // 上左
-      { dq: -1, dr: 1 },  // 左
-      { dq: 0, dr: 1 },   // 下左
-      { dq: 1, dr: 0 },    // 下右
-    ];
+      // 转换为像素坐标 (pointy-top 排列)
+      const x = hexWidth * q;
+      const y = hexHeight * 0.75 * r + hexWidth * 0.5 * q;
 
-    for (const { dq, dr } of directions) {
-      let q = 0, r_offset = 0;
-      for (let i = 0; i < r && id < maxId; i++) {
-        q += dq;
-        r_offset += dr;
-        const { x, y } = axialToPixel(q, r_offset, effectiveRadius);
-        hexagons.set(`hex_${id}`, { q, r: r_offset, x, y });
-        id++;
-      }
+      hexagons.set(`hex_${id}`, { q, r, x, y });
+      id++;
     }
   }
 

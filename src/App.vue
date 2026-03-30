@@ -33,6 +33,11 @@ function handleEditHex(id: string) {
   editingHexId.value = id
 }
 
+// 监听 store 变化来更新性能数据
+store.$subscribe(() => {
+  // 强制更新
+})
+
 onMounted(() => {
   // 初始化性能监控
   setInterval(() => {
@@ -41,6 +46,7 @@ onMounted(() => {
         (performance as unknown as { memory: { usedJSHeapSize: number } }).memory.usedJSHeapSize / 1048576
       );
     }
+    visibleCount.value = store.hexCount; // 简化：显示总数
   }, 1000)
 })
 </script>

@@ -219,19 +219,19 @@ onMounted(() => {
   border-top: 1px solid var(--color-border);
   backdrop-filter: blur(10px);
   z-index: 99;
-  padding: 8px 16px;
+  padding: 6px 16px;
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
   transition: all var(--transition-normal);
   box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.2);
-  height: 40px;
+  height: 36px;
   overflow: hidden;
 }
 
 .status-bar-collapsed {
-  height: 32px;
-  padding: 6px 16px;
+  height: 28px;
+  padding: 4px 16px;
 }
 
 .toggle-btn {

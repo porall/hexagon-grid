@@ -201,7 +201,7 @@
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label">网格数量</label>
+            <label class="form-label">六边形数量</label>
             <div class="slider-with-value">
               <input
                 v-model.number="hexCountInput"
@@ -212,15 +212,22 @@
                 step="100"
                 @input="updateHexCount"
               />
-              <span class="slider-value">{{ formattedHexCount }}</span>
+              <input
+                v-model.number="hexCountInput"
+                type="number"
+                class="count-input"
+                min="100"
+                max="100000"
+                @change="updateHexCount"
+              />
             </div>
           </div>
-          <button class="action-btn full" @click="generateGrid">
+          <button class="action-btn full regenerate" @click="generateGrid">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
-              <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+              <path d="M23 4v6h-6M1 20v-6h6"/>
+              <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
             </svg>
-            重新生成网格
+            重新渲染
           </button>
         </div>
       </div>
@@ -527,6 +534,7 @@ onUnmounted(() => {
   top: 20px;
   right: 20px;
   width: 300px;
+  max-height: calc(100vh - 100px);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--border-radius-lg);
@@ -535,7 +543,6 @@ onUnmounted(() => {
   z-index: 100;
   transition: all var(--transition-normal);
   overflow: hidden;
-  max-height: calc(100vh - 40px);
   display: flex;
   flex-direction: column;
 }
@@ -568,7 +575,7 @@ onUnmounted(() => {
 }
 
 .panel-content {
-  padding: 20px;
+  padding: 12px;
   overflow-y: auto;
   flex: 1;
   opacity: 1;
@@ -585,13 +592,13 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
   padding-right: 30px;
 }
 
 .panel-title {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: 1rem;
   font-weight: 600;
   color: var(--color-text);
 }
@@ -632,8 +639,8 @@ onUnmounted(() => {
 .status-section {
   background: rgba(255, 255, 255, 0.05);
   border-radius: var(--border-radius-md);
-  padding: 12px;
-  margin-bottom: 20px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
 }
 
 .status-item {
@@ -691,8 +698,8 @@ onUnmounted(() => {
 }
 
 .control-section {
-  margin-bottom: 20px;
-  padding-bottom: 20px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -703,10 +710,10 @@ onUnmounted(() => {
 }
 
 .section-title {
-  font-size: 0.95rem;
+  font-size: 0.85rem;
   font-weight: 600;
   color: var(--color-text);
-  margin: 0 0 12px 0;
+  margin: 0 0 8px 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -829,7 +836,7 @@ onUnmounted(() => {
 .slider-with-value {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 .form-slider {
@@ -856,12 +863,39 @@ onUnmounted(() => {
   box-shadow: 0 0 0 4px rgba(118, 75, 162, 0.2);
 }
 
+.count-input {
+  width: 70px;
+  padding: 4px 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-sm);
+  color: var(--color-text);
+  font-size: 0.85rem;
+  font-family: var(--font-mono);
+  text-align: center;
+  outline: none;
+}
+
+.count-input:focus {
+  border-color: var(--color-primary);
+}
+
 .slider-value {
   min-width: 50px;
   text-align: right;
   font-size: 0.9rem;
   color: var(--color-text);
   font-family: var(--font-mono);
+}
+
+.regenerate {
+  margin-top: 12px;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.regenerate:hover {
+  background: #5a6fd6;
 }
 
 .radio-group {

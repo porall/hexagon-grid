@@ -81,8 +81,10 @@ export const useHexagonStore = defineStore('hexagon', () => {
   }
 
   function centerView(): void {
-    viewport.value.x = -viewport.value.width / 2;
-    viewport.value.y = -viewport.value.height / 2;
+    // 中心在 (0,0)，所以视口偏移应该是 0
+    viewport.value.x = 0;
+    viewport.value.y = 0;
+    viewport.value.scale = 1;
   }
 
   function select(id: string): void {

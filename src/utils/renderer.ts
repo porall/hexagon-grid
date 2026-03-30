@@ -1,39 +1,31 @@
 // Canvas 渲染器
 import type { Hexagon, Viewport } from '@/types/hexagon';
-import { getHexagonPoints } from '@/utils/hexagonMath';
 
 export class HexagonRenderer {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
-  private offscreenCanvas: HTMLCanvasElement;
-  private offscreenCtx: CanvasRenderingContext2D;
   private dpr: number;
-  private lastRenderTime: number = 0;
   private frameCount: number = 0;
-  private fps: number = 0;
-  private fpsUpdateInterval: number = 1000;
+  private fps: number = 60;
   private lastFpsUpdate: number = 0;
+  private hexRadius: number = 20;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false })!;
     this.dpr = window.devicePixelRatio || 1;
-
-    // 创建离屏 Canvas
-    this.offscreenCanvas = document.createElement('canvas');
-    this.offscreenCtx = this.offscreenCanvas.getContext('2d', { alpha: false })!;
-
     this.resize();
+  }
+
+  setHexRadius(radius: number): void {
+    this.hexRadius = radius;
   }
 
   resize(): void {
     const rect = this.canvas.getBoundingClientRect();
     this.canvas.width = rect.width * this.dpr;
     this.canvas.height = rect.height * this.dpr;
-    this.offscreenCanvas.width = this.canvas.width;
-    this.offscreenCanvas.height = this.canvas.height;
     this.ctx.scale(this.dpr, this.dpr);
-    this.offscreenCtx.scale(this.dpr, this.dpr);
   }
 
   /**
@@ -42,95 +34,99 @@ export class HexagonRenderer {
   render(
     hexagons: Map<string, Hexagon>,
     selectedIds: Set<string>,
-    viewport: Viewport
+    viewport: Viewport,
+    hexRadius: number
   ): number {
-    const startTime = performance.now();
+    this.hexRadius = hexRadius;
+    const ctx = this.ctx;
 
     // 清空画布
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    this.offscreenCtx.clearRect(0, 0, this.offscreenCanvas.width, this.offscreenCanvas.height);
+    ctx.clearRect(0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr);
 
-    // 应用变换
-    this.ctx.save();
-    this.offscreenCtx.save();
+    // 设置背景色
+    ctx.fillStyle = '#1a1a2e';
+    ctx.fillRect(0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr);
 
-    // 移动到视口中心
+    ctx.save();
+
+    // 变换：先平移到中心
     const centerX = viewport.width / 2;
     const centerY = viewport.height / 2;
-    this.ctx.translate(centerX, centerY);
-    this.offscreenCtx.translate(centerX, centerY);
+    ctx.translate(centerX, centerY);
 
     // 缩放
-    this.ctx.scale(viewport.scale, viewport.scale);
-    this.offscreenCtx.scale(viewport.scale, viewport.scale);
+    ctx.scale(viewport.scale, viewport.scale);
 
     // 平移
-    this.ctx.translate(viewport.x, viewport.y);
-    this.offscreenCtx.translate(viewport.x, viewport.y);
+    ctx.translate(viewport.x, viewport.y);
 
     // 计算可见区域
-    const visibleRect = {
-      left: -centerX / viewport.scale - viewport.x,
-      right: centerX / viewport.scale - viewport.x,
-      top: -centerY / viewport.scale - viewport.y,
-      bottom: centerY / viewport.scale - viewport.y
-    };
+    const visibleLeft = -centerX / viewport.scale - viewport.x - hexRadius * 2;
+    const visibleRight = centerX / viewport.scale - viewport.x + hexRadius * 2;
+    const visibleTop = -centerY / viewport.scale - viewport.y - hexRadius * 2;
+    const visibleBottom = centerY / viewport.scale - viewport.y + hexRadius * 2;
 
-    // 批量绘制
+    // 绘制所有六边形
     let visibleCount = 0;
-    const batchSize = 1000;
-    const hexArray = Array.from(hexagons.values());
+    const enabled: Hexagon[] = [];
+    const disabled: Hexagon[] = [];
 
-    for (let i = 0; i < hexArray.length; i += batchSize) {
-      const batch = hexArray.slice(i, i + batchSize);
-      
-      // 绘制已启用的六边形
-      this.ctx.beginPath();
-      this.offscreenCtx.beginPath();
-      
-      batch.forEach(hex => {
-        if (
-          hex.x + 25 >= visibleRect.left &&
-          hex.x - 25 <= visibleRect.right &&
-          hex.y + 25 >= visibleRect.top &&
-          hex.y - 25 <= visibleRect.bottom
-        ) {
-          visibleCount++;
-          this.drawHexagonPath(this.ctx, hex.x, hex.y, hex.radius || 20);
-          if (hex.enabled) {
-            this.drawHexagonPath(this.offscreenCtx, hex.x, hex.y, hex.radius || 20);
-          }
+    hexagons.forEach(hex => {
+      if (hex.x >= visibleLeft && hex.x <= visibleRight &&
+          hex.y >= visibleTop && hex.y <= visibleBottom) {
+        visibleCount++;
+        if (hex.enabled) {
+          enabled.push(hex);
+        } else {
+          disabled.push(hex);
         }
-      });
-
-      // 填充和描边
-      this.ctx.fillStyle = hex.enabled ? '#4a90d9' : '#666';
-      this.ctx.fill();
-      this.ctx.strokeStyle = '#2c5282';
-      this.ctx.lineWidth = 1 / viewport.scale;
-      this.ctx.stroke();
-
-      this.offscreenCtx.fillStyle = '#3b7cc7';
-      this.offscreenCtx.fill();
-      this.offscreenCtx.strokeStyle = '#2c5282';
-      this.offscreenCtx.lineWidth = 1 / viewport.scale;
-      this.offscreenCtx.stroke();
-    }
-
-    // 绘制选中状态（叠加层）
-    this.ctx.beginPath();
-    selectedIds.forEach(id => {
-      const hex = hexagons.get(id);
-      if (hex) {
-        this.drawHexagonPath(this.ctx, hex.x, hex.y, hex.radius || 20);
       }
     });
-    this.ctx.strokeStyle = '#ffd700';
-    this.ctx.lineWidth = 3 / viewport.scale;
-    this.ctx.stroke();
 
-    this.ctx.restore();
-    this.offscreenCtx.restore();
+    // 批量绘制启用的六边形
+    if (enabled.length > 0) {
+      ctx.fillStyle = '#4a90d9';
+      ctx.strokeStyle = '#2c5282';
+      ctx.lineWidth = 1.5 / viewport.scale;
+
+      ctx.beginPath();
+      enabled.forEach(hex => {
+        this.drawHexagonPath(ctx, hex.x, hex.y, hexRadius);
+      });
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 批量绘制禁用的六边形
+    if (disabled.length > 0) {
+      ctx.fillStyle = '#666666';
+      ctx.strokeStyle = '#444444';
+      ctx.lineWidth = 1.5 / viewport.scale;
+
+      ctx.beginPath();
+      disabled.forEach(hex => {
+        this.drawHexagonPath(ctx, hex.x, hex.y, hexRadius);
+      });
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 绘制选中状态
+    if (selectedIds.size > 0) {
+      ctx.strokeStyle = '#ffd700';
+      ctx.lineWidth = 3 / viewport.scale;
+
+      ctx.beginPath();
+      selectedIds.forEach(id => {
+        const hex = hexagons.get(id);
+        if (hex) {
+          this.drawHexagonPath(ctx, hex.x, hex.y, hexRadius + 2);
+        }
+      });
+      ctx.stroke();
+    }
+
+    ctx.restore();
 
     // 计算 FPS
     this.frameCount++;
@@ -158,40 +154,6 @@ export class HexagonRenderer {
     ctx.closePath();
   }
 
-  /**
-   * 绘制选择框
-   */
-  drawSelectionBox(
-    startX: number,
-    startY: number,
-    endX: number,
-    endY: number,
-    viewport: Viewport
-  ): void {
-    const centerX = viewport.width / 2;
-    const centerY = viewport.height / 2;
-
-    this.ctx.save();
-    this.ctx.translate(centerX, centerY);
-    this.ctx.scale(viewport.scale, viewport.scale);
-    this.ctx.translate(viewport.x, viewport.y);
-
-    this.ctx.strokeStyle = 'rgba(255, 215, 0, 0.8)';
-    this.ctx.fillStyle = 'rgba(255, 215, 0, 0.1)';
-    this.ctx.lineWidth = 2 / viewport.scale;
-    this.ctx.lineDash = [5 / viewport.scale, 5 / viewport.scale];
-
-    const x = Math.min(startX, endX);
-    const y = Math.min(startY, endY);
-    const w = Math.abs(endX - startX);
-    const h = Math.abs(endY - startY);
-
-    this.ctx.fillRect(x, y, w, h);
-    this.ctx.strokeRect(x, y, w, h);
-
-    this.ctx.restore();
-  }
-
   getFPS(): number {
     return this.fps;
   }
@@ -204,8 +166,7 @@ export class HexagonRenderer {
     }
     return 0;
   }
-
-  getLastRenderTime(): number {
-    return this.lastRenderTime;
-  }
 }
+
+// FPS 更新间隔
+( HexagonRenderer.prototype as unknown as { fpsUpdateInterval: number }).fpsUpdateInterval = 1000;
