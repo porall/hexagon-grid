@@ -22,7 +22,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { useCanvasInteraction } from '@/composables/useCanvasInteraction';
+import { usePixiInteraction } from '@/composables/usePixiInteraction';
 import { useHexagonStore } from '@/stores/hexagonStore';
 
 const store = useHexagonStore();
@@ -38,7 +38,7 @@ const {
   handleMouseMove,
   handleMouseUp,
   handleWheel
-} = useCanvasInteraction(canvasRef);
+} = usePixiInteraction(canvasRef);
 
 const selectionBoxStyle = computed(() => {
   const { startX, startY, endX, endY } = selectionBox.value;

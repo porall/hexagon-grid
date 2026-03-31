@@ -2,10 +2,12 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useHexagonStore } from '@/stores/hexagonStore';
 import { PixiRenderer } from '@/utils/pixiRenderer';
+import { SpatialIndex } from '@/utils/spatialIndex';
 
 export function usePixiInteraction(canvasRef: { value: HTMLCanvasElement | null }) {
   const store = useHexagonStore();
   const renderer = ref<PixiRenderer | null>(null);
+  const spatialIndex = new SpatialIndex();
   const visibleCount = ref(0);
   const fps = ref(60);
   const memoryUsage = ref(0);
@@ -29,15 +31,8 @@ export function usePixiInteraction(canvasRef: { value: HTMLCanvasElement | null 
   function startRenderLoop() {
     const render = () => {
       if (renderer.value) {
-        // 性能关键：检查视口是否变化，变化才更新可见集
-        if (store.checkViewportChanged()) {
-          store.updateVisibleHexes();
-        }
-        
-        // 渲染 - 使用预计算的 visibleHexIds
         visibleCount.value = renderer.value.render(
           store.hexagons,
-          store.visibleHexIds,
           store.selectedIds,
           store.viewport,
           store.config.hexRadius
@@ -175,15 +170,22 @@ export function usePixiInteraction(canvasRef: { value: HTMLCanvasElement | null 
   }
 
   function findHexagonAtPoint(screenX: number, screenY: number): string | null {
-    const worldX = (screenX - store.viewport.width / 2) / store.viewport.scale - store.viewport.x;
-    const worldY = (screenY - store.viewport.height / 2) / store.viewport.scale - store.viewport.y;
+    const vp = store.viewport;
+    const worldX = (screenX - vp.width / 2) / vp.scale - vp.x;
+    const worldY = (screenY - vp.height / 2) / vp.scale - vp.y;
 
     const searchRadius = store.config.hexRadius * 1.2;
     let closestHex: string | null = null;
     let closestDist = Infinity;
 
-    // 只在可见区域内搜索！
-    store.visibleHexIds.forEach(id => {
+    // 在附近区域搜索
+    const buffer = searchRadius * 2;
+    const nearbyIds = spatialIndex.queryRect(
+      worldX - buffer, worldY - buffer,
+      worldX + buffer, worldY + buffer
+    );
+
+    nearbyIds.forEach(id => {
       const hex = store.hexagons.get(id);
       if (hex) {
         const dx = hex.x - worldX;

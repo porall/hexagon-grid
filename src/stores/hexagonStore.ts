@@ -27,7 +27,7 @@ export const useHexagonStore = defineStore('hexagon', () => {
   // 空间索引
   const spatialIndex = new SpatialIndex();
   
-  // 可见六边形缓存（性能关键！）
+  // 可见六边形缓存
   const visibleHexIds = ref<Set<string>>(new Set());
   const lastViewportState = ref<string>('');
 

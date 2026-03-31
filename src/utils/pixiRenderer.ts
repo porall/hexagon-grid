@@ -1,6 +1,7 @@
 // Pixi.js 渲染器 - 性能优化版
 import { Application, Graphics, Container } from 'pixi.js';
 import type { Hexagon, Viewport } from '@/types/hexagon';
+import { SpatialIndex } from './spatialIndex';
 
 export class PixiRenderer {
   private app: Application;
@@ -8,15 +9,17 @@ export class PixiRenderer {
   private enabledGraphics: Graphics;
   private disabledGraphics: Graphics;
   private selectedGraphics: Graphics;
-  private hexRadius: number = 20;
+  private spatialIndex: SpatialIndex;
 
   constructor(canvas: HTMLCanvasElement) {
+    this.spatialIndex = new SpatialIndex();
+    
     this.app = new Application();
     
     this.app.init({
       canvas,
-      width: window.innerWidth,
-      height: window.innerHeight,
+      width: window.innerWidth || 1920,
+      height: window.innerHeight || 1080,
       backgroundColor: 0x1a1a2e,
       antialias: true,
       resolution: Math.min(window.devicePixelRatio || 1, 2),
@@ -39,17 +42,41 @@ export class PixiRenderer {
   }
 
   /**
-   * 渲染 - 使用 visibleHexIds 缓存，不再遍历全部
+   * 更新空间索引（只在新数据时调用）
+   */
+  updateSpatialIndex(hexagons: Map<string, Hexagon>): void {
+    const positions = new Map<string, { x: number; y: number }>();
+    hexagons.forEach((hex, id) => {
+      positions.set(id, { x: hex.x, y: hex.y });
+    });
+    this.spatialIndex.rebuild(positions);
+  }
+
+  /**
+   * 渲染 - 使用空间索引只渲染可见的六边形
    */
   render(
     hexagons: Map<string, Hexagon>,
-    visibleHexIds: Set<string>,  // 预计算的可见集
     selectedIds: Set<string>,
     viewport: Viewport,
     hexRadius: number
   ): number {
-    this.hexRadius = hexRadius;
+    // 计算可见区域
+    const scale = viewport.scale;
+    const centerX = viewport.width / 2;
+    const centerY = viewport.height / 2;
+    const buffer = hexRadius * 20;
     
+    const visibleLeft = (-centerX / scale - viewport.x) - buffer;
+    const visibleRight = (centerX / scale - viewport.x) + buffer;
+    const visibleTop = (-centerY / scale - viewport.y) - buffer;
+    const visibleBottom = (centerY / scale - viewport.y) + buffer;
+
+    // 用空间索引查询可见的六边形（O(1) 而不是 O(n)）
+    const visibleIds = this.spatialIndex.queryRect(
+      visibleLeft, visibleTop, visibleRight, visibleBottom
+    );
+
     // 更新容器变换
     this.hexContainer.position.set(viewport.width / 2, viewport.height / 2);
     this.hexContainer.scale.set(viewport.scale);
@@ -60,7 +87,7 @@ export class PixiRenderer {
     const enabled: Hexagon[] = [];
     const disabled: Hexagon[] = [];
 
-    visibleHexIds.forEach(id => {
+    visibleIds.forEach(id => {
       const hex = hexagons.get(id);
       if (hex) {
         if (hex.enabled) {
@@ -79,7 +106,7 @@ export class PixiRenderer {
         this.enabledGraphics.poly(points);
         this.enabledGraphics.fill({ color: hex.color ? this.hexToNumber(hex.color) : 0x4a90d9 });
         this.enabledGraphics.poly(points);
-        this.enabledGraphics.stroke({ color: 0x2c5282, width: 1.5 });
+        this.enabledGraphics.stroke({ color: 0x2c5282, width: 1.5 / viewport.scale });
       });
     }
 
@@ -91,7 +118,7 @@ export class PixiRenderer {
         this.disabledGraphics.poly(points);
         this.disabledGraphics.fill({ color: 0x666666 });
         this.disabledGraphics.poly(points);
-        this.disabledGraphics.stroke({ color: 0x444444, width: 1.5 });
+        this.disabledGraphics.stroke({ color: 0x444444, width: 1.5 / viewport.scale });
       });
     }
 
@@ -103,7 +130,7 @@ export class PixiRenderer {
         if (hex) {
           const points = this.getHexagonPoints(hex.x, hex.y, hexRadius + 2);
           this.selectedGraphics.poly(points);
-          this.selectedGraphics.stroke({ color: 0xffd700, width: 3 });
+          this.selectedGraphics.stroke({ color: 0xffd700, width: 3 / viewport.scale });
         }
       });
     }
