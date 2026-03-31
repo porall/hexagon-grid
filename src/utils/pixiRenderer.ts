@@ -1,4 +1,4 @@
-// Pixi.js 渲染器 - Pixi v8 适配
+// Pixi.js 渲染器 - 性能优化版
 import { Application, Graphics, Container } from 'pixi.js';
 import type { Hexagon, Viewport } from '@/types/hexagon';
 
@@ -8,7 +8,7 @@ export class PixiRenderer {
   private enabledGraphics: Graphics;
   private disabledGraphics: Graphics;
   private selectedGraphics: Graphics;
-  private _hexRadius: number = 20;
+  private hexRadius: number = 20;
 
   constructor(canvas: HTMLCanvasElement) {
     this.app = new Application();
@@ -39,15 +39,16 @@ export class PixiRenderer {
   }
 
   /**
-   * 渲染六边形网格
+   * 渲染 - 使用 visibleHexIds 缓存，不再遍历全部
    */
   render(
     hexagons: Map<string, Hexagon>,
+    visibleHexIds: Set<string>,  // 预计算的可见集
     selectedIds: Set<string>,
     viewport: Viewport,
     hexRadius: number
   ): number {
-    this._hexRadius = hexRadius;
+    this.hexRadius = hexRadius;
     
     // 更新容器变换
     this.hexContainer.position.set(viewport.width / 2, viewport.height / 2);
@@ -55,24 +56,13 @@ export class PixiRenderer {
     this.hexContainer.position.x += viewport.x * viewport.scale;
     this.hexContainer.position.y += viewport.y * viewport.scale;
 
-    // 计算可见区域
-    const scale = viewport.scale;
-    const centerX = viewport.width / 2;
-    const centerY = viewport.height / 2;
-    const visibleLeft = (-centerX / scale - viewport.x) - hexRadius * 2;
-    const visibleRight = (centerX / scale - viewport.x) + hexRadius * 2;
-    const visibleTop = (-centerY / scale - viewport.y) - hexRadius * 2;
-    const visibleBottom = (centerY / scale - viewport.y) + hexRadius * 2;
-
-    // 收集可见六边形
-    const visibleHexagons: Hexagon[] = [];
+    // 只渲染可见的六边形！
     const enabled: Hexagon[] = [];
     const disabled: Hexagon[] = [];
 
-    hexagons.forEach(hex => {
-      if (hex.x >= visibleLeft && hex.x <= visibleRight &&
-          hex.y >= visibleTop && hex.y <= visibleBottom) {
-        visibleHexagons.push(hex);
+    visibleHexIds.forEach(id => {
+      const hex = hexagons.get(id);
+      if (hex) {
         if (hex.enabled) {
           enabled.push(hex);
         } else {
@@ -118,7 +108,7 @@ export class PixiRenderer {
       });
     }
 
-    return visibleHexagons.length;
+    return enabled.length + disabled.length;
   }
 
   private getHexagonPoints(x: number, y: number, radius: number): number[] {

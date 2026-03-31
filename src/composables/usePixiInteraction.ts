@@ -1,4 +1,4 @@
-// Pixi.js 渲染 composable
+// Pixi.js 渲染 composable - 性能优化版
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useHexagonStore } from '@/stores/hexagonStore';
 import { PixiRenderer } from '@/utils/pixiRenderer';
@@ -10,7 +10,6 @@ export function usePixiInteraction(canvasRef: { value: HTMLCanvasElement | null 
   const fps = ref(60);
   const memoryUsage = ref(0);
 
-  // 交互状态
   const isDragging = ref(false);
   const isSelecting = ref(false);
   const draggedHexId = ref<string | null>(null);
@@ -19,7 +18,6 @@ export function usePixiInteraction(canvasRef: { value: HTMLCanvasElement | null 
   const lastMousePos = ref({ x: 0, y: 0 });
   const isPanning = ref(false);
 
-  // 动画帧
   let animationFrameId: number | null = null;
 
   function initRenderer() {
@@ -31,8 +29,15 @@ export function usePixiInteraction(canvasRef: { value: HTMLCanvasElement | null 
   function startRenderLoop() {
     const render = () => {
       if (renderer.value) {
+        // 性能关键：检查视口是否变化，变化才更新可见集
+        if (store.checkViewportChanged()) {
+          store.updateVisibleHexes();
+        }
+        
+        // 渲染 - 使用预计算的 visibleHexIds
         visibleCount.value = renderer.value.render(
           store.hexagons,
+          store.visibleHexIds,
           store.selectedIds,
           store.viewport,
           store.config.hexRadius
@@ -51,7 +56,6 @@ export function usePixiInteraction(canvasRef: { value: HTMLCanvasElement | null 
 
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-
     lastMousePos.value = { x, y };
 
     if (e.button === 1 || (e.button === 0 && e.ctrlKey)) {
@@ -97,9 +101,7 @@ export function usePixiInteraction(canvasRef: { value: HTMLCanvasElement | null 
     } else if (isDragging.value && draggedHexId.value) {
       const hex = store.hexagons.get(draggedHexId.value);
       if (hex) {
-        const newX = (x - dragOffset.value.x);
-        const newY = (y - dragOffset.value.y);
-        store.updateHexPosition(draggedHexId.value, newX, newY);
+        store.updateHexPosition(draggedHexId.value, x - dragOffset.value.x, y - dragOffset.value.y);
       }
     } else if (isSelecting.value) {
       selectionBox.value.endX = x;
@@ -127,23 +129,19 @@ export function usePixiInteraction(canvasRef: { value: HTMLCanvasElement | null 
       const minY = Math.min(worldStartY, worldEndY);
       const maxY = Math.max(worldStartY, worldEndY);
       
-      const isInRect = (hexX: number, hexY: number, hexRadius: number): boolean => {
-        const inX = hexX + hexRadius >= minX && hexX - hexRadius <= maxX;
-        const inY = hexY + hexRadius >= minY && hexY - hexRadius <= maxY;
-        return inX && inY;
-      };
-      
       const hexRadius = store.config.hexRadius;
       
       if (store.selectionMode === 'select' || e.shiftKey) {
         store.hexagons.forEach((hex, id) => {
-          if (isInRect(hex.x, hex.y, hexRadius)) {
+          if (hex.x + hexRadius >= minX && hex.x - hexRadius <= maxX &&
+              hex.y + hexRadius >= minY && hex.y - hexRadius <= maxY) {
             store.select(id);
           }
         });
       } else if (store.selectionMode === 'deselect') {
         store.hexagons.forEach((hex, id) => {
-          if (isInRect(hex.x, hex.y, hexRadius)) {
+          if (hex.x + hexRadius >= minX && hex.x - hexRadius <= maxX &&
+              hex.y + hexRadius >= minY && hex.y - hexRadius <= maxY) {
             store.deselect(id);
           }
         });
@@ -152,14 +150,9 @@ export function usePixiInteraction(canvasRef: { value: HTMLCanvasElement | null 
       isSelecting.value = false;
     }
 
-    if (isDragging.value) {
-      isDragging.value = false;
-      draggedHexId.value = null;
-    }
-
-    if (isPanning.value) {
-      isPanning.value = false;
-    }
+    isDragging.value = false;
+    draggedHexId.value = null;
+    isPanning.value = false;
   }
 
   function handleWheel(e: WheelEvent) {
@@ -189,14 +182,17 @@ export function usePixiInteraction(canvasRef: { value: HTMLCanvasElement | null 
     let closestHex: string | null = null;
     let closestDist = Infinity;
 
-    store.hexagons.forEach((hex, id) => {
-      const dx = hex.x - worldX;
-      const dy = hex.y - worldY;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      
-      if (dist < searchRadius && dist < closestDist) {
-        closestDist = dist;
-        closestHex = id;
+    // 只在可见区域内搜索！
+    store.visibleHexIds.forEach(id => {
+      const hex = store.hexagons.get(id);
+      if (hex) {
+        const dx = hex.x - worldX;
+        const dy = hex.y - worldY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < searchRadius && dist < closestDist) {
+          closestDist = dist;
+          closestHex = id;
+        }
       }
     });
 

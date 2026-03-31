@@ -1,14 +1,14 @@
 // 六边形状态管理
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
+import { ref, computed, shallowRef } from 'vue';
 import type { Hexagon, Viewport, GridConfig, SelectionMode } from '@/types/hexagon';
-import { generateHexagonGrid, axialToPixel } from '@/utils/hexagonMath';
+import { generateHexagonGrid } from '@/utils/hexagonMath';
 import { SpatialIndex } from '@/utils/spatialIndex';
 
 export const useHexagonStore = defineStore('hexagon', () => {
   // 状态
-  const hexagons = ref<Map<string, Hexagon>>(new Map());
-  const selectedIds = ref<Set<string>>(new Set());
+  const hexagons = shallowRef<Map<string, Hexagon>>(new Map());
+  const selectedIds = shallowRef<Set<string>>(new Set());
   const viewport = ref<Viewport>({
     x: 0,
     y: 0,
@@ -26,6 +26,10 @@ export const useHexagonStore = defineStore('hexagon', () => {
 
   // 空间索引
   const spatialIndex = new SpatialIndex();
+  
+  // 可见六边形缓存（性能关键！）
+  const visibleHexIds = ref<Set<string>>(new Set());
+  const lastViewportState = ref<string>('');
 
   // 计算属性
   const hexCount = computed(() => hexagons.value.size);
@@ -78,6 +82,42 @@ export const useHexagonStore = defineStore('hexagon', () => {
       positions.set(id, { x: hex.x, y: hex.y });
     });
     spatialIndex.rebuild(positions);
+    // 生成网格后更新可见集
+    updateVisibleHexes();
+  }
+
+  /**
+   * 更新可见六边形缓存（只在视口变化时调用）
+   */
+  function updateVisibleHexes(): void {
+    const vp = viewport.value;
+    const scale = vp.scale;
+    const radius = config.value.hexRadius;
+    
+    // 计算世界坐标系的可见区域
+    const centerX = vp.width / 2;
+    const centerY = vp.height / 2;
+    const visibleLeft = (-centerX / scale - vp.x) - radius * 2;
+    const visibleRight = (centerX / scale - vp.x) + radius * 2;
+    const visibleTop = (-centerY / scale - vp.y) - radius * 2;
+    const visibleBottom = (centerY / scale - vp.y) + radius * 2;
+
+    // 用空间索引查询（O(1) 而不是 O(n)）
+    const newVisibleIds = spatialIndex.queryRect(
+      visibleLeft, visibleTop, visibleRight, visibleBottom
+    );
+    
+    visibleHexIds.value = newVisibleIds;
+    lastViewportState.value = `${vp.x},${vp.y},${vp.scale},${vp.width},${vp.height}`;
+  }
+
+  /**
+   * 检查视口是否变化，需要更新可见集
+   */
+  function checkViewportChanged(): boolean {
+    const vp = viewport.value;
+    const currentState = `${vp.x},${vp.y},${vp.scale},${vp.width},${vp.height}`;
+    return currentState !== lastViewportState.value;
   }
 
   function centerView(): void {
@@ -226,6 +266,8 @@ export const useHexagonStore = defineStore('hexagon', () => {
     viewport,
     selectionMode,
     config,
+    // 性能优化
+    visibleHexIds,
     // 计算属性
     hexCount,
     selectedCount,
@@ -235,6 +277,8 @@ export const useHexagonStore = defineStore('hexagon', () => {
     // 方法
     generateGrid,
     rebuildSpatialIndex,
+    updateVisibleHexes,
+    checkViewportChanged,
     centerView,
     select,
     deselect,
