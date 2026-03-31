@@ -26,18 +26,14 @@ export class PixiRenderer {
       autoDensity: true,
     }).then(() => {
       this.isReady = true;
-      
       this.hexContainer = new Container();
       this.enabledGraphics = new Graphics();
       this.disabledGraphics = new Graphics();
       this.selectedGraphics = new Graphics();
-      
       this.app.stage.addChild(this.hexContainer);
       this.hexContainer.addChild(this.enabledGraphics);
       this.hexContainer.addChild(this.disabledGraphics);
       this.hexContainer.addChild(this.selectedGraphics);
-    }).catch((e) => {
-      console.error('Pixi init failed:', e);
     });
   }
 
