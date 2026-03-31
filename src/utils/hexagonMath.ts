@@ -8,8 +8,7 @@ import type { GridConfig } from '@/types/hexagon';
 export function getHexagonPoints(
   centerX: number,
   centerY: number,
-  radius: number,
-  orientation: 'flat' | 'pointy' = 'flat'
+  radius: number
 ): [number, number][] {
   const points: [number, number][] = [];
   for (let i = 0; i < 6; i++) {

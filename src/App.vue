@@ -24,7 +24,7 @@ import StatusBar from '@/components/StatusBar.vue'
 import PropertyEditor from '@/components/PropertyEditor.vue'
 
 const store = useHexagonStore()
-const editingHexId = ref<string | null>(null)
+const editingHexId = ref<string | undefined>(undefined)
 const fps = ref(60)
 const memoryUsage = ref(0)
 const visibleCount = ref(0)

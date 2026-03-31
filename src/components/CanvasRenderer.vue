@@ -22,23 +22,23 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { useCanvasInteraction } from '@/composables/useCanvasInteraction';
+import { usePixiInteraction } from '@/composables/usePixiInteraction';
 import { useHexagonStore } from '@/stores/hexagonStore';
 
 const store = useHexagonStore();
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 
 const {
-  visibleCount,
-  fps,
-  memoryUsage,
+  visibleCount: _visibleCount,
+  fps: _fps,
+  memoryUsage: _memoryUsage,
   isSelecting,
   selectionBox,
   handleMouseDown,
   handleMouseMove,
   handleMouseUp,
   handleWheel
-} = useCanvasInteraction(canvasRef);
+} = usePixiInteraction(canvasRef);
 
 const selectionBoxStyle = computed(() => {
   const { startX, startY, endX, endY } = selectionBox.value;
@@ -56,14 +56,12 @@ const selectionBoxStyle = computed(() => {
 });
 
 function handleDoubleClick(e: MouseEvent) {
-  // 双击编辑属性
   const rect = canvasRef.value?.getBoundingClientRect();
   if (!rect) return;
   
   const x = e.clientX - rect.left;
   const y = e.clientY - rect.top;
   
-  // 找到点击的六边形
   const worldX = (x - store.viewport.width / 2) / store.viewport.scale - store.viewport.x;
   const worldY = (y - store.viewport.height / 2) / store.viewport.scale - store.viewport.y;
   

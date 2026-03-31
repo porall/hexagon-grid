@@ -8,9 +8,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "vue": "^3.4.21",
+    "@vueuse/core": "^10.9.0",
     "pinia": "^2.1.7",
-    "@vueuse/core": "^10.9.0"
+    "pixi.js": "^8.17.1",
+    "vue": "^3.4.21"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.0.4",

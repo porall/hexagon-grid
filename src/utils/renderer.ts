@@ -9,6 +9,7 @@ export class HexagonRenderer {
   private fps: number = 60;
   private lastFpsUpdate: number = 0;
   private hexRadius: number = 20;
+  private fpsUpdateInterval: number = 1000;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
