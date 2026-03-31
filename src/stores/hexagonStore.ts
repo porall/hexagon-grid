@@ -12,8 +12,8 @@ export const useHexagonStore = defineStore('hexagon', () => {
   const viewport = ref<Viewport>({
     x: 0,
     y: 0,
-    width: 0,  // 初始化为 0，后续在 generateGrid 时设置
-    height: 0,
+    width: window.innerWidth || 1920,
+    height: window.innerHeight || 1080,
     scale: 1
   });
   const selectionMode = ref<SelectionMode>('select');
@@ -58,12 +58,6 @@ export const useHexagonStore = defineStore('hexagon', () => {
 
   // 方法
   function generateGrid(): void {
-    // 确保视口大小已设置
-    if (viewport.value.width === 0) {
-      viewport.value.width = window.innerWidth || 1920;
-      viewport.value.height = window.innerHeight || 1080;
-    }
-    
     const rawHexagons = generateHexagonGrid(config.value.hexCount, config.value);
     
     hexagons.value.clear();
