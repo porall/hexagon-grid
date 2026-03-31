@@ -61,7 +61,7 @@ export class PixiRenderer {
     viewport: Viewport,
     hexRadius: number
   ): number {
-    if (!this.isReady || !this.app) {
+    if (!this.isReady || !this.app || !this.hexContainer || !this.spatialIndex) {
       return 0;
     }
     
