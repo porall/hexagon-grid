@@ -94,15 +94,20 @@ export const useHexagonStore = defineStore('hexagon', () => {
     const scale = vp.scale;
     const radius = config.value.hexRadius;
     
-    // 计算世界坐标系的可见区域
+    // 视口中心
     const centerX = vp.width / 2;
     const centerY = vp.height / 2;
-    const visibleLeft = (-centerX / scale - vp.x) - radius * 2;
-    const visibleRight = (centerX / scale - vp.x) + radius * 2;
-    const visibleTop = (-centerY / scale - vp.y) - radius * 2;
-    const visibleBottom = (centerY / scale - vp.y) + radius * 2;
+    
+    // 方案 A: 加缓冲区域，防止边界溢出
+    const buffer = radius * 20;
+    
+    // 计算世界坐标系的可见区域
+    const visibleLeft = (-centerX / scale - vp.x) - buffer;
+    const visibleRight = (centerX / scale - vp.x) + buffer;
+    const visibleTop = (-centerY / scale - vp.y) - buffer;
+    const visibleBottom = (centerY / scale - vp.y) + buffer;
 
-    // 用空间索引查询（O(1) 而不是 O(n)）
+    // 用空间索引查询
     const newVisibleIds = spatialIndex.queryRect(
       visibleLeft, visibleTop, visibleRight, visibleBottom
     );
@@ -121,10 +126,20 @@ export const useHexagonStore = defineStore('hexagon', () => {
   }
 
   function centerView(): void {
-    // 中心在 (0,0)，所以视口偏移应该是 0
+    // 方案 C: 初始化时计算刚好能看完的缩放
+    const bounds = spatialIndex.getBounds();
+    if (bounds.maxX > bounds.minX) {
+      const gridWidth = bounds.maxX - bounds.minX + 200; // 加边距
+      const gridHeight = bounds.maxY - bounds.minY + 200;
+      const neededScale = Math.min(
+        viewport.value.width / gridWidth,
+        viewport.value.height / gridHeight
+      );
+      viewport.value.scale = Math.max(0.1, Math.min(1, neededScale));
+    }
+    
     viewport.value.x = 0;
     viewport.value.y = 0;
-    viewport.value.scale = 1;
   }
 
   function select(id: string): void {
