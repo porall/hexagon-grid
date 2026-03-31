@@ -61,6 +61,10 @@ export class PixiRenderer {
     viewport: Viewport,
     hexRadius: number
   ): number {
+    // 如果索引为空，用 hexagons 重建
+    if (this.spatialIndex.getBounds().maxX === 0 && hexagons.size > 0) {
+      this.updateSpatialIndex(hexagons);
+    }
     // 计算可见区域
     const scale = viewport.scale;
     const centerX = viewport.width / 2;
