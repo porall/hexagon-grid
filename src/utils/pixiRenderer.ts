@@ -4,16 +4,16 @@ import type { Hexagon, Viewport } from '@/types/hexagon';
 import { SpatialIndex } from './spatialIndex';
 
 export class PixiRenderer {
-  private app: Application;
-  private hexContainer: Container;
-  private enabledGraphics: Graphics;
-  private disabledGraphics: Graphics;
-  private selectedGraphics: Graphics;
-  private spatialIndex: SpatialIndex;
+  private app!: Application;
+  private hexContainer!: Container;
+  private enabledGraphics!: Graphics;
+  private disabledGraphics!: Graphics;
+  private selectedGraphics!: Graphics;
+  private spatialIndex!: SpatialIndex;
+  private isReady = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.spatialIndex = new SpatialIndex();
-    
     this.app = new Application();
     
     this.app.init({
@@ -24,26 +24,29 @@ export class PixiRenderer {
       antialias: true,
       resolution: Math.min(window.devicePixelRatio || 1, 2),
       autoDensity: true,
+    }).then(() => {
+      this.isReady = true;
+      
+      this.hexContainer = new Container();
+      this.enabledGraphics = new Graphics();
+      this.disabledGraphics = new Graphics();
+      this.selectedGraphics = new Graphics();
+      
+      this.app.stage.addChild(this.hexContainer);
+      this.hexContainer.addChild(this.enabledGraphics);
+      this.hexContainer.addChild(this.disabledGraphics);
+      this.hexContainer.addChild(this.selectedGraphics);
+    }).catch((e) => {
+      console.error('Pixi init failed:', e);
     });
-
-    this.hexContainer = new Container();
-    this.enabledGraphics = new Graphics();
-    this.disabledGraphics = new Graphics();
-    this.selectedGraphics = new Graphics();
-    
-    this.app.stage.addChild(this.hexContainer);
-    this.hexContainer.addChild(this.enabledGraphics);
-    this.hexContainer.addChild(this.disabledGraphics);
-    this.hexContainer.addChild(this.selectedGraphics);
   }
 
   resize(width: number, height: number): void {
-    this.app.renderer.resize(width, height);
+    if (this.app) {
+      this.app.renderer.resize(width, height);
+    }
   }
 
-  /**
-   * 更新空间索引（只在新数据时调用）
-   */
   updateSpatialIndex(hexagons: Map<string, Hexagon>): void {
     const positions = new Map<string, { x: number; y: number }>();
     hexagons.forEach((hex, id) => {
@@ -52,20 +55,20 @@ export class PixiRenderer {
     this.spatialIndex.rebuild(positions);
   }
 
-  /**
-   * 渲染 - 使用空间索引只渲染可见的六边形
-   */
   render(
     hexagons: Map<string, Hexagon>,
     selectedIds: Set<string>,
     viewport: Viewport,
     hexRadius: number
   ): number {
-    // 如果索引为空，用 hexagons 重建
+    if (!this.isReady || !this.app) {
+      return 0;
+    }
+    
     if (this.spatialIndex.getBounds().maxX === 0 && hexagons.size > 0) {
       this.updateSpatialIndex(hexagons);
     }
-    // 计算可见区域
+
     const scale = viewport.scale;
     const centerX = viewport.width / 2;
     const centerY = viewport.height / 2;
@@ -76,18 +79,15 @@ export class PixiRenderer {
     const visibleTop = (-centerY / scale - viewport.y) - buffer;
     const visibleBottom = (centerY / scale - viewport.y) + buffer;
 
-    // 用空间索引查询可见的六边形（O(1) 而不是 O(n)）
     const visibleIds = this.spatialIndex.queryRect(
       visibleLeft, visibleTop, visibleRight, visibleBottom
     );
 
-    // 更新容器变换
     this.hexContainer.position.set(viewport.width / 2, viewport.height / 2);
     this.hexContainer.scale.set(viewport.scale);
     this.hexContainer.position.x += viewport.x * viewport.scale;
     this.hexContainer.position.y += viewport.y * viewport.scale;
 
-    // 只渲染可见的六边形！
     const enabled: Hexagon[] = [];
     const disabled: Hexagon[] = [];
 
@@ -102,7 +102,6 @@ export class PixiRenderer {
       }
     });
 
-    // 绘制启用的六边形
     this.enabledGraphics.clear();
     if (enabled.length > 0) {
       enabled.forEach(hex => {
@@ -114,7 +113,6 @@ export class PixiRenderer {
       });
     }
 
-    // 绘制禁用的六边形
     this.disabledGraphics.clear();
     if (disabled.length > 0) {
       disabled.forEach(hex => {
@@ -126,7 +124,6 @@ export class PixiRenderer {
       });
     }
 
-    // 绘制选中状态
     this.selectedGraphics.clear();
     if (selectedIds.size > 0) {
       selectedIds.forEach(id => {
@@ -157,6 +154,7 @@ export class PixiRenderer {
   }
 
   getFPS(): number {
+    if (!this.app || !this.app.ticker) return 60;
     return Math.round(this.app.ticker.FPS);
   }
 
@@ -165,6 +163,8 @@ export class PixiRenderer {
   }
 
   destroy(): void {
-    this.app.destroy(true);
+    if (this.app) {
+      this.app.destroy(true);
+    }
   }
 }
