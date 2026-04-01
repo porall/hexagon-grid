@@ -11,12 +11,14 @@ export class PixiRenderer {
   private selectedGraphics!: Graphics;
   private spatialIndex!: SpatialIndex;
   private isReady = false;
+  private initPromise: Promise<void> | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.spatialIndex = new SpatialIndex();
     this.app = new Application();
     
-    this.app.init({
+    // Pixi v8 使用异步初始化
+    this.initPromise = this.app.init({
       canvas,
       width: window.innerWidth || 1920,
       height: window.innerHeight || 1080,
@@ -37,13 +39,19 @@ export class PixiRenderer {
     });
   }
 
+  async waitReady(): Promise<void> {
+    if (this.initPromise) {
+      await this.initPromise;
+    }
+  }
+
   resize(width: number, height: number): void {
     if (this.app) {
       this.app.renderer.resize(width, height);
     }
   }
 
-  updateSpatialIndex(hexagons: Map<string, Hexagon>): void {
+  updateSpatialIndex(hexagons: Map<string, { x: number; y: number }>): void {
     const positions = new Map<string, { x: number; y: number }>();
     hexagons.forEach((hex, id) => {
       positions.set(id, { x: hex.x, y: hex.y });
@@ -102,9 +110,9 @@ export class PixiRenderer {
     if (enabled.length > 0) {
       enabled.forEach(hex => {
         const points = this.getHexagonPoints(hex.x, hex.y, hexRadius);
-        this.enabledGraphics.poly(points);
+        this.enabledGraphics.poly(points, true);
         this.enabledGraphics.fill({ color: hex.color ? this.hexToNumber(hex.color) : 0x4a90d9 });
-        this.enabledGraphics.poly(points);
+        this.enabledGraphics.poly(points, true);
         this.enabledGraphics.stroke({ color: 0x2c5282, width: 1.5 / viewport.scale });
       });
     }
@@ -113,9 +121,9 @@ export class PixiRenderer {
     if (disabled.length > 0) {
       disabled.forEach(hex => {
         const points = this.getHexagonPoints(hex.x, hex.y, hexRadius);
-        this.disabledGraphics.poly(points);
+        this.disabledGraphics.poly(points, true);
         this.disabledGraphics.fill({ color: 0x666666 });
-        this.disabledGraphics.poly(points);
+        this.disabledGraphics.poly(points, true);
         this.disabledGraphics.stroke({ color: 0x444444, width: 1.5 / viewport.scale });
       });
     }
@@ -126,7 +134,7 @@ export class PixiRenderer {
         const hex = hexagons.get(id);
         if (hex) {
           const points = this.getHexagonPoints(hex.x, hex.y, hexRadius + 2);
-          this.selectedGraphics.poly(points);
+          this.selectedGraphics.poly(points, true);
           this.selectedGraphics.stroke({ color: 0xffd700, width: 3 / viewport.scale });
         }
       });

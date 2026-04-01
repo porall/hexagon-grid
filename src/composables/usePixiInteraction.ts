@@ -29,8 +29,18 @@ export function usePixiInteraction(canvasRef: { value: HTMLCanvasElement | null 
   }
 
   function startRenderLoop() {
-    const render = () => {
+    const render = async () => {
       if (renderer.value) {
+        // 等待 Pixi 初始化完成
+        await renderer.value.waitReady();
+        
+        // 初始化 spatialIndex
+        const hexPositions = new Map<string, { x: number; y: number }>();
+        store.hexagons.forEach((hex, id) => {
+          hexPositions.set(id, { x: hex.x, y: hex.y });
+        });
+        renderer.value.updateSpatialIndex(hexPositions);
+        
         visibleCount.value = renderer.value.render(
           store.hexagons,
           store.selectedIds,
